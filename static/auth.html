@@ -1,0 +1,42 @@
+﻿<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Вход · Ассистент презентаций Минобра</title>
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/auth.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="shell masthead-inner">
+      <img class="brand" src="/logo.svg" alt="Министерство образования Свердловской области">
+      <span class="local"><span aria-hidden="true"></span> Локальное приложение</span>
+    </div>
+  </header>
+  <main class="auth">
+    <section class="panel">
+      <h1>Ассистент презентаций</h1>
+      <div class="tabs">
+        <button id="login-tab" type="button" aria-pressed="true">Вход</button>
+        <button id="register-tab" type="button" aria-pressed="false">Регистрация</button>
+      </div>
+      <form id="account-form" method="post">
+        <label for="login">Логин</label>
+        <input id="login" name="username" autocomplete="username" required minlength="3" maxlength="32" autocapitalize="off" spellcheck="false">
+        <small id="login-help" hidden>От 3 до 32 символов. Подойдут русские и латинские буквы, цифры, точка, дефис и подчёркивание.</small>
+        <label for="password">Пароль</label>
+        <input type="password" id="password" autocomplete="current-password" required maxlength="128">
+        <small id="password-help" hidden>От 12 до 128 символов.</small>
+        <div id="repeat" hidden>
+          <label for="confirmation">Повторите пароль</label>
+          <input type="password" id="confirmation" autocomplete="new-password" maxlength="128">
+        </div>
+        <p id="error" hidden class="message error" role="alert"></p>
+        <button id="submit-account" type="submit" class="primary">Войти</button>
+      </form>
+      <p class="hint">Аккаунт доступен в этом профиле Windows.</p>
+    </section>
+  </main>
+</body>
+</html>
