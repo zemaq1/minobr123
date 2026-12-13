@@ -66,7 +66,7 @@ def run_job(payload):
                 ranking = semantic.rank(title, candidates)
                 picks = ranking[:limit]
                 mode = semantic.NAME
-            except (OSError, ValueError, RuntimeError, semantic.ort.capi.onnxruntime_pybind11_state.Fail):
+            except (OSError, ValueError, RuntimeError, semantic.ModelLoadError):
                 warning = "Ошибка запуска MiniLM. Использован резервный отбор по структуре текста."
         if federal:
             pool = candidates
@@ -133,7 +133,9 @@ def run_job(payload):
     }
 
 
-    return annotate(result, plan, candidates)
+    annotate(result, plan, candidates)
+    result["elapsed"] = round(time.perf_counter() - started, 2)
+    return result
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -177,7 +179,7 @@ class Handler(BaseHTTPRequestHandler):
         user = accounts.current(self.token())
         if self.path == "/" and not user:
             self.send_data(200, "text/html; charset=utf-8", (ROOT/"static/auth.html").read_bytes())
-        elif not user and self.path in ("/api/config", "/demo.txt", "/data.txt", "/app.js"):
+        elif not user and self.path in ("/api/config", "/demo.txt", "/data.txt", "/facts.txt", "/app.js"):
             self.json(401, {"error":"Войдите в аккаунт."})
         elif self.path == "/api/config":
             self.json(200, {"model": semantic.NAME, "login":user})
@@ -222,6 +224,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.json(401, {"error":"Войдите в аккаунт."})
                 return
             request = json.loads(self.rfile.read(size))
+            if not isinstance(request,dict):
+                raise ValueError("Некорректный формат запроса.")
             if self.path == "/api/export":
                 archive = export(request, token)
                 if accounts.current(token):

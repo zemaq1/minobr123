@@ -93,6 +93,8 @@ def parse(raw):
     first = True
     rows = [m for m in re.finditer(r"[^\n]+", source) if m[0].strip()]
     for idx, match in enumerate(rows):
+        if re.fullmatch(r"\s*#{1,6}\s*", match[0]):
+            continue
         row = match[0]
         marker = HEADING.match(row)
         current = quote(match.start() + (marker.end() if marker else 0), match.end())
@@ -228,7 +230,7 @@ def choose_local(theses, limit):
             groups.setdefault(item.heading, []).append(item)
     ranked = [sorted(group, key=score, reverse=True) for group in groups.values()]
     picks = [row[i].id for i in range(max(map(len, ranked))) for row in ranked if i < len(row)]
-    return sorted(picks[:limit])
+    return picks[:limit]
 
 
 def verify_quote(quote, source):

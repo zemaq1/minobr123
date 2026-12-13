@@ -182,3 +182,8 @@ dialog p,#recent-list small{font-size:13px;color:var(--muted)}
 .audit-row.problem,#fact-alert{background:#fff1e8;color:#832016;padding:10px 14px;border-radius:12px;overflow-wrap:anywhere;margin:6px 0}
 .audit-row.problem summary{color:#832016}
 #fact-alert{font-size:14px;font-weight:600}
+
+.slide mark,.slide .flagged td{color:#881a24;background:#fff0eb;text-decoration:underline}
+#recent-list button,.audit-row,#result-title,#speech,.candidate{overflow-wrap:anywhere}
+.audit-actions,.command-line{flex-wrap:wrap}
+.command-line input{min-width:0}

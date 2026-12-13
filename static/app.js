@@ -32,12 +32,13 @@ get("recent").onclick = () => {
   const list = get("recent-list");
   list.replaceChildren();
   if (!recentDecks.length) list.append(el("p", "Вы ещё не создали презентаций."));
-  for (const entry of recentDecks) {
+  for (const [i,entry] of recentDecks.entries()) {
     const button = el("button", entry.deck.slides[0].title);
     button.append(el("small", (entry.deck.federal ? "Краткая версия" : "Полная версия") +
-      " · Слайдов " + entry.deck.slides.length));
+      " · Слайдов " + entry.deck.slides.length + (entry.deck.edited ? " · Правка слайда " + entry.deck.edited : " · Сборка") +
+      " · Спорных фактов " + entry.deck.audit.unconfirmed.length + (entry.deck===deck ? " · Открыта" : i===0 ? " · Последняя" : " · Версий назад " + i)));
     button.onclick = () => {
-      if ((source.value !== snapshot.source || !get("pending").hidden) &&
+      if ((!isCurrent() || !get("pending").hidden) &&
           !confirm("Открыть презентацию из истории и заменить текущие правки?")) return;
       deck = entry.deck;
       snapshot = entry.snapshot;
@@ -49,6 +50,8 @@ get("recent").onclick = () => {
       if (snapshot.federal) slideLimit.value = snapshot.slideLimit;
       setFormat();
       showResult();
+      if(deck.edited) showTab("preview");
+      showSlide((deck.edited || 1)-1);
       get("history").close();
     };
     list.append(button);
@@ -94,6 +97,7 @@ function updateAvailability() {
   get("standard").disabled = busy;
   const enabled = !busy && deck && isCurrent();
   get("result").hidden = !deck || !isCurrent();
+  get("examples").hidden = !!source.value.trim();
   const checked = Array.from(get("candidate-list").querySelectorAll("input:checked"),
     input => Number(input.value));
   const pending = deck && checked.join(",") !== deck.selected.join(",");
@@ -107,7 +111,7 @@ function updateAvailability() {
   get("facts-txt").disabled = get("download-audit").disabled = !enabled || pending;
   get("pending").hidden = !pending;
   for (const input of get("candidate-list").querySelectorAll("input")) input.disabled = busy;
-  get("apply").disabled = !enabled || !get("candidate-list").querySelector("input:checked");
+  get("apply").disabled = !enabled || get("apply").dataset.over === "true" || !get("candidate-list").querySelector("input:checked");
 }
 
 function changed() {
@@ -147,8 +151,9 @@ function showSlide(position) {
       header.append(el("th", "Показатель"), el("th", "Значение"));
       table.append(header);
     }
-    for (const row of rows) {
+    for (const [i,row] of rows.entries()) {
       const tr = el("tr");
+      if(data.flags.some(f=>f.row===i+1)) tr.className="flagged";
       tr.append(el("td", row.label));
       if (kind === "chart") {
         const cell = el("td");
@@ -172,12 +177,25 @@ function showSlide(position) {
       icon.alt = "";
       const phrase = el("span");
       const numbers = /[+−-]?\d+(?:[ \u00a0\u202f]\d{3}(?!\d))*(?:[.,:/–—-]\d+)*(?:[ \u00a0\u202f]*[%‰])?/gu;
-      let start = 0;
-      for (const match of bullet.matchAll(numbers)) {
-        phrase.append(bullet.slice(start, match.index), el("span", match[0]));
-        start = match.index + match[0].length;
+      const points = Array.from(bullet);
+      const spans = data.flags.filter(f=>f.field===list.childElementCount+1);
+      const appendNormal = part => {
+        let start = 0;
+        for (const match of part.matchAll(numbers)) {
+          phrase.append(part.slice(start, match.index), el("span",match[0]));
+          start=match.index+match[0].length;
+        }
+        phrase.append(part.slice(start));
+      };
+      let at = 0;
+      for(const f of spans) {
+        appendNormal(points.slice(at,f.span[0]).join(""));
+        const mark=el("mark",f.value);
+        mark.title="Не подтверждено по докладу";
+        phrase.append(mark);
+        at=f.span[1];
       }
-      phrase.append(bullet.slice(start));
+      appendNormal(points.slice(at).join(""));
       row.append(icon, phrase);
       list.append(row);
     }
@@ -192,6 +210,7 @@ function showSlide(position) {
 function selectionCount() {
   const count = get("candidate-list").querySelectorAll("input:checked").length;
   let label = "Выбрано " + count + " из " + deck.candidates.length;
+  let over = false;
   if (deck.federal) {
     const checked = Array.from(get("candidate-list").querySelectorAll("input:checked"),
       input => deck.candidates[Number(input.value) - 1]);
@@ -208,8 +227,11 @@ function selectionCount() {
       previous = item.section;
     }
     label += " · Слайдов " + (bodyCount + 2) + " из " + deck.slideLimit;
-    if (bodyCount + 2 > deck.slideLimit) label += ". Снимите часть отметок.";
+    over = bodyCount + 2 > deck.slideLimit;
+    if (over) label += ". Снимите часть отметок.";
   }
+  get("apply").dataset.over = String(over || count>140);
+  if(count>140) label+=" · Максимум 140 тезисов";
   get("selection-count").textContent = label;
   updateAvailability();
 }
@@ -315,11 +337,12 @@ function showResult() {
     candidates.append(label);
   }
   selectionCount();
-  showTab(count ? "audit" : "preview");
+  showTab(count || bad ? "audit" : "preview");
 }
 
 async function generate(selected) {
   if (busy) return;
+  if (deck?.edited && isCurrent() && !confirm("Собрать заново из доклада? Точечные правки останутся в предыдущей версии в истории.")) return;
   const values = currentInput();
   busy = true;
   get("generate").firstChild.textContent = "Сборка презентации… ";
@@ -514,10 +537,11 @@ async function runAction(action, params) {
 get("command-form").onsubmit = event => {
   event.preventDefault();
   const command = get("command").value;
-  runAction("edit",{command});
+  if (!get("send-edit").disabled) runAction("edit",{command});
 };
 get("pdf").onclick = () => runAction("export",{});
 document.addEventListener("keydown",event => {
+  if (event.target.id==="command") return;
   if (event.altKey && event.key === "Enter" && !document.querySelector("dialog[open]")) {
     event.preventDefault();
     get("generate").click();

@@ -1,19 +1,19 @@
-﻿<!doctype html><html lang="ru"><meta charset="utf-8"><title>Замеры времени и UX-тест</title>
-<style>body{max-width:970px;margin:36px auto;padding:0 20px;font:16px/1.48 Arial;color:#183852}table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #bdcedd;padding:9px;text-align:left}th{background:#e5f1fc}input{width:90px}input,textarea,button{padding:7px;font:inherit;border:1px solid #9db8ce;border-radius:6px}textarea{width:95%}button{background:#124c78;color:white}h2{font-size:20px;margin-top:24px}@media print{body{margin:0;font-size:12px}button{display:none}textarea{border:none}h2{font-size:15px}}</style>
+﻿<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Замеры времени и UX-тест</title>
+<style>body{max-width:970px;margin:36px auto;padding:0 20px;font:16px/1.48 Arial;color:#183852}table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #bdcedd;padding:9px;text-align:left}th{background:#e5f1fc}input{width:90px}input,textarea,button{padding:7px;font:inherit;border:1px solid #9db8ce;border-radius:6px}textarea{width:95%}button{background:#124c78;color:white}h2{font-size:20px;margin-top:24px}@media print{body{margin:0;font-size:12px}button{display:none}textarea{border:none}h2{font-size:15px}}label{display:block;break-inside:avoid} @page{size:A4;margin:13mm}@media print{body{padding:0;font:11px/1.26 Arial}h1{font-size:19px;margin:0 0 6px}h2{font-size:14px;margin:9px 0 4px}p,ol{margin:5px 0}textarea{padding:2px;box-sizing:border-box;font:11px Arial}input{padding:2px;font:11px Arial}th,td{font:11px Arial;padding:3px}tr{break-inside:avoid}}</style>
 <h1>Замеры времени и UX-тест</h1>
-<p>Учебная презентация о подготовке школ, шесть слайдов. Текст Source.txt и образец Version-0.pptx входят в архив доказательств.</p>
-<h2>Автоматическая сборка в браузере</h2>
+<p>Учебная презентация о подготовке школ, шесть слайдов. Откройте <a href="examples/06-data.txt">учебный доклад</a> или пример «Диаграммы и таблица» в полной версии с MiniLM. <a href="Guide.pdf">Памятка сотруднику</a>.</p>
+<h2>Контрольные замеры предыдущей сборки в браузере</h2>
 <table><tr><th>От запуска команды до доступности PPTX</th><th>Первый запуск</th><th>Повтор</th><th>Повтор</th></tr>
 <tr><td>MiniLM, полная версия</td><td>1,824 с</td><td>0,654 с</td><td>0,641 с</td></tr></table>
 <p>Замеры включают обработку готового текста и формирование файла. Время подготовки исходника, чтения и согласования измеряется отдельно.</p>
 <h2>Сравнение полного цикла</h2>
 <p>Пригласите двух или трёх добровольцев из других команд. Дайте каждому один текст и фирменный шаблон. Сначала соберите вручную, затем через ассистента. Для второго участника поменяйте порядок. Засекайте от открытия текста до сохранения проверенного PPTX с теми же шестью слайдами, таблицей, двумя диаграммами и заметками. Вносите время в секундах.</p>
-<table><thead><tr><th>Участник</th><th>Вручную, с</th><th>Ассистент, с</th><th>Экономия</th><th>Чтение вслух, с</th></tr></thead><tbody id="rows"></tbody></table>
+<table><thead><tr><th>Участник</th><th>Вручную, с</th><th>Ассистент, с</th><th>Экономия</th><th>Чтение вслух, с</th><th>Отклонение от 79 с</th></tr></thead><tbody id="rows"></tbody></table>
 <h2>Наблюдения</h2>
 <p>Попросите без подсказок найти источник числа 42, сократить слайд 3 и скачать PDF с тезисами. Отметьте ошибки, просьбы о помощи и итог каждого действия. Сравните время чтения исходной версии с прогнозом 79 секунд.</p>
 <div id="items"></div>
 <h2>Три улучшения для проверки</h2>
-<ol><li>Показ расхождений с переходом к исходной строке.</li><li>Правка отдельного слайда с подтверждением изменения числа.</li><li>Получение презентации и конспекта одной кнопкой.</li></ol>
+<ol><li>Показ расхождений с переходом к исходной строке.</li><li>Правка отдельного слайда с повторной сверкой числа по неизменному докладу.</li><li>Получение презентации и конспекта одной кнопкой.</li></ol>
 <p>Зафиксируйте, какие изменения нужны по результатам наблюдений. Перед закрытием сохраните заполненный протокол через печать в PDF.</p>
 <button onclick="window.print()">Печать или сохранение в PDF</button>
 <script>
@@ -24,11 +24,13 @@ for(let n=1;n<=3;n++){
    const cell=row.insertCell();
    if(title==="Экономия"){cell.textContent="—";continue}
    const input=document.createElement("input");
-   input.type="number";input.min=0;input.step="any";input.ariaLabel=title+" "+n;
+   input.type="number";input.min=0.01;input.step="any";input.setAttribute("aria-label",title+" "+n);
    cell.append(input);
  }
+ const delta=row.insertCell();delta.textContent="—";
  row.oninput=()=>{
-   const [a,b]=Array.from(row.querySelectorAll("input"),i=>i.valueAsNumber);
+   const [a,b,c]=Array.from(row.querySelectorAll("input"),i=>i.valueAsNumber);
+   delta.textContent=c>0?(c-79).toFixed(1)+" с · "+(Math.abs(c-79)<=60?"в допуске":"вне допуска"):"—";
    row.cells[3].textContent=a>0&&b>0?((a-b)*100/a).toFixed(1)+" %":"—";
  };
  const label=document.createElement("label");

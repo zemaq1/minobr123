@@ -13,6 +13,10 @@ LOCK = Lock()
 NAME = "MiniLM · локально"
 
 
+class ModelLoadError(Exception):
+    pass
+
+
 @lru_cache(maxsize=1)
 def load_model():
     ort.disable_telemetry_events()
@@ -20,8 +24,12 @@ def load_model():
     opts.intra_op_num_threads = 2
     opts.inter_op_num_threads = 1
     opts.enable_cpu_mem_arena = False
-    session = ort.InferenceSession(str(ROOT / "model.onnx"), opts, providers=["CPUExecutionProvider"])
-    tokenizer = Tokenizer.from_file(str(ROOT / "tokenizer.json"))
+    try:
+        session = ort.InferenceSession(str(ROOT / "model.onnx"), opts, providers=["CPUExecutionProvider"])
+        tokenizer = Tokenizer.from_file(str(ROOT / "tokenizer.json"))
+    except Exception as exc:
+        # Native ONNX and tokenizer bindings use different exception families.
+        raise ModelLoadError("Не удалось открыть файлы MiniLM.") from exc
     tokenizer.enable_truncation(max_length=128)
     tokenizer.enable_padding(pad_id=1, pad_token="<pad>")
     return session, tokenizer

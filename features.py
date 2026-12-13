@@ -116,7 +116,12 @@ def annotate(deck, plan, candidates):
 
 def edit(request,token):
     deck = verified(request,token)
-    cmd = request.get("command","").lower().strip()
+    raw = request.get("command")
+    if not isinstance(raw,str) or len(raw)>160 or any(ord(ch)<32 for ch in raw):
+        raise ValueError("Укажите короткую команду в одну строку.")
+    cmd = raw.lower().strip()
+    if len(re.findall(r"слайд[аеу]?\s*№?\s*\d+",cmd))>1 or re.search(r"слайд[аеу]?\s*№?\s*\d+\s*(?:[,–—-]|и\s+)\s*\d",cmd):
+        raise ValueError("Укажите один слайд за раз.")
     match = re.search(r"слайд[аеу]?\s*№?\s*(\d+)",cmd)
     if not match:
         raise ValueError("Укажите слайд, например «Сделай слайд 3 короче».")
@@ -127,12 +132,15 @@ def edit(request,token):
     ids = groups[number-1]
     audit = deck["audit"]
     source,title,items,_ = parse(audit["normalizedSource"])
-    if len(cmd)>160 or any(ord(ch)<32 for ch in cmd):
-        raise ValueError("Укажите короткую команду в одну строку.")
     raw = request["command"].strip().rstrip(".")
     change = re.fullmatch(r"(?:на\s+слайде\s*№?\s*\d+\s+)?замени(?:ть)?\s+(?:(?:число|цифру|дату|фамилию)\s+)?(.+?)\s+на\s+(.+?)(?:\s+на\s+слайде\s*№?\s*\d+)?",raw,re.I)
     overrides = deck.setdefault("overrides",{})
-    if not change and ("короче" in cmd or "сократи" in cmd or "убери" in cmd):
+    target = r"слайд[ае]?\s*№?\s*\d+"
+    remove = r"(?:убери|удали)\s+(?:пункт|тезис)\s*№?\s*\d+"
+    shortened = cmd.rstrip(".!")
+    commands = (rf"(?:сделай\s+)?{target}\s+короче",rf"(?:сократи|сделай\s+короче)\s+{target}",
+                rf"{remove}\s+(?:на|со?)\s+{target}",rf"на\s+{target}\s+{remove}")
+    if not change and any(re.fullmatch(pattern,shortened) for pattern in commands):
         if len(ids) < 2:
             raise ValueError("На слайде уже один тезис. Сократите его в докладе.")
         which = re.search(r"(?:пункт|тезис)\s*№?\s*(\d+)",cmd)
@@ -153,6 +161,8 @@ def edit(request,token):
         i,text,kind,m = found[0]
         if kind=="Число" and (not NUM.fullmatch(new) or old[-1:]!=new[-1:] and (new[-1:] in "%‰" or old[-1:] in "%‰")):
             raise ValueError("Сохраните единицу измерения числа.")
+        if new == m[0]:
+            raise ValueError("Это значение уже указано на слайде.")
         revised = text[:m.start()]+new+text[m.end():]
         seq = tokens(revised)
         if ([k for k,_ in seq]!=[k for k,_ in tokens(text)] or
@@ -181,7 +191,7 @@ def edit(request,token):
     plan.append(pack(title,[])[-1])
     notes = speaker_notes(plan)[number-1]
     fields = plan[number-1][1]
-    data, rows, visual = patch_slide(base64.b64decode(deck["pptx"]), number, fields, draft, notes)
+    data, _, visual = patch_slide(base64.b64decode(deck["pptx"]), number, fields, draft, notes)
     deck["pptx"] = base64.b64encode(data).decode()
     slide = deck["slides"][number-1]
     slide.update(notes=notes,visual=visual,bullets=[q.text for q in list(fields.values())[1:]],
